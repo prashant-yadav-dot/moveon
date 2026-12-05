@@ -453,9 +453,11 @@
         .nav-item {
             background: none;
             color: #999;
-            font-size: 11px;
+            font-size: 10px;
             text-align: center;
-            padding: 7px 12px;
+            padding: 7px 5px;
+            flex: 1;
+            min-width: 0;
         }
 
         .nav-item div {
@@ -1410,6 +1412,14 @@
     <button
         class="nav-item"
         type="button"
+        onclick="openMoveOnChat()">
+        <div>✉️</div>
+        Chat
+    </button>
+
+    <button
+        class="nav-item"
+        type="button"
         onclick="openJournal()">
         <div>📔</div>
         Journal
@@ -1460,6 +1470,9 @@
 <script>
 function openExRoleplay(){
     window.location.href = 'ex-roleplay.html';
+}
+function openMoveOnChat(){
+    window.location.href = 'chat.html';
 }
 </script>
 
