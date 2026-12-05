@@ -949,6 +949,163 @@ async function scheduledNotifications(env) {
     return { sent };
 }
 
+
+// MOVEON PRIVATE CHAT API. Chat data is accessed through this authenticated Worker.
+function cleanPhone(value) { return String(value || '').replace(/[^0-9]/g, '').slice(-10); }
+async function phoneLookupKey(phone) {
+    const bytes = new TextEncoder().encode(String(phone));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function chatIdFor(a,b) { return [a,b].sort().join('_'); }
+async function chatAuth(request, env) {
+    const u = await firebaseUser(bearer(request), env);
+    const phone = cleanPhone(u.phoneNumber || '');
+    if (!phone) throw new Error('Verify your mobile number with OTP before using MoveOn Chat.');
+    return { uid: u.localId, phone, name: String(u.displayName || u.email || 'MoveOn User').slice(0,60) };
+}
+async function chatApi(request, env) {
+    try {
+        const u = await chatAuth(request, env);
+        const path = new URL(request.url).pathname;
+        const body = request.method === 'POST' ? await request.json().catch(()=>({})) : {};
+        const root = 'moveonChat';
+        const read = (p) => db(`${root}/${p}`, env);
+        const write = (p,v) => db(`${root}/${p}`, env, {method:'PUT',body:JSON.stringify(v)});
+        const patch = (p,v) => db(`${root}/${p}`, env, {method:'PATCH',body:JSON.stringify(v)});
+        const now = Date.now();
+        // Publish only verified phone numbers. The phone index is never exposed to clients.
+        if (path.endsWith('/profile')) {
+            const profile = await db(`users/${encodeURIComponent(u.uid)}`, env);
+            const display = String(profile?.name || profile?.displayName || u.name).slice(0,60);
+            await write(`phoneIndex/${await phoneLookupKey(u.phone)}`, { uid:u.uid, name:display, updatedAt:now });
+            await patch(`users/${encodeURIComponent(u.uid)}`, { phoneVerified:true });
+            return json({ok:true, phoneVerified:true, name:display});
+        }
+        if (path.endsWith('/find')) {
+            const phone = cleanPhone(body.phone);
+            if (phone.length !== 10) return json({error:'Enter a valid 10-digit Indian mobile number.'},400);
+            if (phone === u.phone) return json({error:'You cannot start a chat with yourself.'},400);
+            const found = await read(`phoneIndex/${await phoneLookupKey(phone)}`);
+            if (!found?.uid) return json({error:'No verified MoveOn account found for this number.'},404);
+            if (found.uid === u.uid) return json({error:'You cannot chat with yourself.'},400);
+            const blocked = await read(`blocks/${found.uid}/${u.uid}`);
+            const blockedByMe = await read(`blocks/${u.uid}/${found.uid}`);
+            if (blocked || blockedByMe) return json({error:'This user is unavailable.'},403);
+            return json({user:{uid:found.uid,name:found.name || 'MoveOn User'}});
+        }
+        if (path.endsWith('/request')) {
+            const to = String(body.to || '');
+            if (!to || to === u.uid) return json({error:'Invalid chat recipient.'},400);
+            const activeA = await read(`users/${u.uid}/activeChat`);
+            const activeB = await read(`users/${to}/activeChat`);
+            if (activeA || activeB) return json({error:'You or this person is already chatting with someone. Finish that chat first.'},409);
+            if (await read(`blocks/${u.uid}/${to}`) || await read(`blocks/${to}/${u.uid}`)) return json({error:'This user is unavailable.'},403);
+            const key = `${u.uid}_${now}`;
+            const profile = await db(`users/${encodeURIComponent(u.uid)}`,env);
+            await write(`requests/${to}/${key}`, {from:u.uid, fromName:String(profile?.name || u.name).slice(0,60), createdAt:now, status:'pending'});
+            return json({ok:true,requestId:key});
+        }
+        if (path.endsWith('/requests')) {
+            const requests = await read(`requests/${u.uid}`) || {};
+            return json({requests:Object.entries(requests).filter(([,r])=>r?.status==='pending').map(([id,r])=>({id,...r}))});
+        }
+        if (path.endsWith('/accept')) {
+            const requestId = String(body.requestId || '');
+            const req = await read(`requests/${u.uid}/${requestId}`);
+            if (!req || req.status !== 'pending') return json({error:'Chat request not found.'},404);
+            const from = String(req.from || '');
+            const activeA = await read(`users/${u.uid}/activeChat`);
+            const activeB = await read(`users/${from}/activeChat`);
+            if (activeA || activeB) return json({error:'One of you is already in another chat. End that chat first.'},409);
+            const id = chatIdFor(u.uid,from);
+            const fromProfile = await db(`users/${encodeURIComponent(from)}`,env);
+            const toProfile = await db(`users/${encodeURIComponent(u.uid)}`,env);
+            const oldChat = await read(`chats/${id}`) || {};
+            await patch(`chats/${id}`, {members:{[u.uid]:{name:String(toProfile?.name||u.name).slice(0,60)},[from]:{name:String(fromProfile?.name||req.fromName||'MoveOn User').slice(0,60)}},createdAt:oldChat.createdAt||now,lastMessage:oldChat.lastMessage||'',lastAt:oldChat.lastAt||now,endedAt:null,blockedBy:null});
+            await write(`users/${u.uid}/activeChat`,id); await write(`users/${from}/activeChat`,id);
+            await write(`chatMembers/${u.uid}/${id}`,true); await write(`chatMembers/${from}/${id}`,true);
+            await patch(`requests/${u.uid}/${requestId}`,{status:'accepted',chatId:id});
+            return json({ok:true,chatId:id});
+        }
+        if (path.endsWith('/decline')) {
+            await patch(`requests/${u.uid}/${String(body.requestId||'')}`,{status:'declined'});
+            return json({ok:true});
+        }
+        if (path.endsWith('/list')) {
+            const memberships = await read(`chatMembers/${u.uid}`) || {};
+            const chats=[];
+            for (const id of Object.keys(memberships)) {
+                const c=await read(`chats/${id}`); if(!c) continue;
+                const other=Object.keys(c.members||{}).find(x=>x!==u.uid);
+                chats.push({id, name:c.members?.[other]?.name||'MoveOn User', lastMessage:c.lastMessage||'', lastAt:c.lastAt||c.createdAt||0, otherUid:other, active:(await read(`users/${u.uid}/activeChat`))===id});
+            }
+            chats.sort((a,b)=>b.lastAt-a.lastAt);
+            return json({chats});
+        }
+        if (path.endsWith('/messages')) {
+            const id=String(body.chatId||''); const c=await read(`chats/${id}`);
+            if(!c?.members?.[u.uid]) return json({error:'Chat not found or access denied.'},403);
+            const msgs=await read(`chats/${id}/messages`)||{};
+            return json({messages:Object.entries(msgs).map(([id,m])=>({id,...m})).sort((a,b)=>a.createdAt-b.createdAt).slice(-300)});
+        }
+        if (path.endsWith('/send')) {
+            const id=String(body.chatId||''); const message=String(body.message||'').trim().slice(0,2000);
+            const c=await read(`chats/${id}`);
+            if(!message) return json({error:'Write a message first.'},400);
+            if(!c?.members?.[u.uid] || await read(`users/${u.uid}/activeChat`)!==id) return json({error:'This is not your active chat.'},403);
+            const msgId=`${now}_${Math.random().toString(36).slice(2,9)}`;
+            await write(`chats/${id}/messages/${msgId}`,{sender:u.uid,text:message,createdAt:now,delivered:true,seen:false});
+            await patch(`chats/${id}`,{lastMessage:message.slice(0,120),lastAt:now,lastSender:u.uid});
+            return json({ok:true,messageId:msgId,createdAt:now});
+        }
+        if (path.endsWith('/seen')) {
+            const id=String(body.chatId||''); const c=await read(`chats/${id}`);
+            if(!c?.members?.[u.uid]) return json({error:'Access denied.'},403);
+            const msgs=await read(`chats/${id}/messages`)||{}; const changes={};
+            for(const [mid,m] of Object.entries(msgs)) if(m?.sender!==u.uid && !m?.seen) changes[`chats/${id}/messages/${mid}/seen`]=true;
+            if(Object.keys(changes).length) await db(root, env, {method:'PATCH',body:JSON.stringify(changes)});
+            return json({ok:true});
+        }
+        if (path.endsWith('/presence')) {
+            const id=String(body.chatId||'');
+            if(id){const c=await read(`chats/${id}`); if(!c?.members?.[u.uid]) return json({error:'Access denied.'},403);}
+            await patch(`presence/${u.uid}`,{online:body.online!==false,typing:!!body.typing,chatId:id||null,updatedAt:now});
+            return json({ok:true});
+        }
+        if (path.endsWith('/status')) {
+            const id=String(body.chatId||''); const c=await read(`chats/${id}`);
+            if(!c?.members?.[u.uid]) return json({error:'Access denied.'},403);
+            const other=Object.keys(c.members).find(x=>x!==u.uid);
+            const presence=await read(`presence/${other}`)||{};
+            return json({online:!!presence.online && now-(presence.updatedAt||0)<45000,typing:!!presence.typing && presence.chatId===id,updatedAt:presence.updatedAt||0});
+        }
+        if (path.endsWith('/end')) {
+            const id=String(body.chatId||''); const c=await read(`chats/${id}`);
+            if(!c?.members?.[u.uid] || await read(`users/${u.uid}/activeChat`)!==id) return json({error:'Active chat not found.'},403);
+            const other=Object.keys(c.members).find(x=>x!==u.uid);
+            await write(`users/${u.uid}/activeChat`,null); await write(`users/${other}/activeChat`,null);
+            await patch(`chats/${id}`,{endedAt:now,endedBy:u.uid});
+            return json({ok:true});
+        }
+        if (path.endsWith('/block')) {
+            const target=String(body.uid||''); if(!target||target===u.uid) return json({error:'Invalid user.'},400);
+            await write(`blocks/${u.uid}/${target}`,{at:now});
+            const id=chatIdFor(u.uid,target); const c=await read(`chats/${id}`);
+            if(c){await write(`users/${u.uid}/activeChat`,null);await write(`users/${target}/activeChat`,null);await patch(`chats/${id}`,{endedAt:now,blockedBy:u.uid});}
+            return json({ok:true});
+        }
+        if (path.endsWith('/report')) {
+            const target=String(body.uid||''); const reason=String(body.reason||'Inappropriate contact').slice(0,300);
+            if(!target||target===u.uid) return json({error:'Invalid user.'},400);
+            const reportId=`${u.uid}_${now}`;
+            await write(`reports/${target}/${reportId}`,{reportedBy:u.uid,reason,createdAt:now});
+            return json({ok:true});
+        }
+        return json({error:'Unknown chat action.'},404);
+    } catch(e) { return json({error:e?.message||'Chat service error.'},401); }
+}
+
 // MAIN WORKER ROUTER
 export default {
     async scheduled(controller, env, ctx) {
@@ -960,6 +1117,10 @@ export default {
 
         if (request.method === "OPTIONS") {
             return options();
+        }
+
+        if (p.startsWith("/api/chat/")) {
+            return chatApi(request, env);
         }
 
         if (p === "/api/premium/status") {
