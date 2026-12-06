@@ -958,11 +958,11 @@ async function phoneLookupKey(phone) {
     return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 function chatIdFor(a,b) { return [a,b].sort().join('_'); }
+
 async function chatAuth(request, env) {
     const u = await firebaseUser(bearer(request), env);
-    const phone = cleanPhone(u.phoneNumber || '');
-    if (!phone) throw new Error('Verify your mobile number with OTP before using MoveOn Chat.');
-    return { uid: u.localId, phone, name: String(u.displayName || u.email || 'MoveOn User').slice(0,60) };
+    // MoveOn's normal email/social account login is enough. No phone/OTP verification.
+    return { uid: u.localId, name: String(u.displayName || u.email || 'MoveOn User').slice(0,60) };
 }
 async function chatApi(request, env) {
     try {
@@ -974,74 +974,73 @@ async function chatApi(request, env) {
         const write = (p,v) => db(`${root}/${p}`, env, {method:'PUT',body:JSON.stringify(v)});
         const patch = (p,v) => db(`${root}/${p}`, env, {method:'PATCH',body:JSON.stringify(v)});
         const now = Date.now();
-        // Publish only verified phone numbers. The phone index is never exposed to clients.
-        if (path.endsWith('/profile')) {
-            const profile = await db(`users/${encodeURIComponent(u.uid)}`, env);
-            const display = String(profile?.name || profile?.displayName || u.name).slice(0,60);
-            await write(`phoneIndex/${await phoneLookupKey(u.phone)}`, { uid:u.uid, name:display, updatedAt:now });
-            await patch(`users/${encodeURIComponent(u.uid)}`, { phoneVerified:true });
-            return json({ok:true, phoneVerified:true, name:display});
-        }
-        if (path.endsWith('/find')) {
-            const phone = cleanPhone(body.phone);
-            if (phone.length !== 10) return json({error:'Enter a valid 10-digit Indian mobile number.'},400);
-            if (phone === u.phone) return json({error:'You cannot start a chat with yourself.'},400);
-            const found = await read(`phoneIndex/${await phoneLookupKey(phone)}`);
-            if (!found?.uid) return json({error:'No verified MoveOn account found for this number.'},404);
-            if (found.uid === u.uid) return json({error:'You cannot chat with yourself.'},400);
-            const blocked = await read(`blocks/${found.uid}/${u.uid}`);
-            const blockedByMe = await read(`blocks/${u.uid}/${found.uid}`);
-            if (blocked || blockedByMe) return json({error:'This user is unavailable.'},403);
-            return json({user:{uid:found.uid,name:found.name || 'MoveOn User'}});
-        }
-        if (path.endsWith('/request')) {
-            const to = String(body.to || '');
-            if (!to || to === u.uid) return json({error:'Invalid chat recipient.'},400);
-            const activeA = await read(`users/${u.uid}/activeChat`);
-            const activeB = await read(`users/${to}/activeChat`);
-            if (activeA || activeB) return json({error:'You or this person is already chatting with someone. Finish that chat first.'},409);
-            if (await read(`blocks/${u.uid}/${to}`) || await read(`blocks/${to}/${u.uid}`)) return json({error:'This user is unavailable.'},403);
-            const key = `${u.uid}_${now}`;
+
+        if (path.endsWith('/create-code')) {
+            const active = await read(`users/${u.uid}/activeChat`);
+            if (active) return json({error:'You are already connected to someone. End that chat before creating another code.'},409);
+            const previousCode = await read(`users/${u.uid}/currentInviteCode`);
+            if (previousCode) await write(`inviteCodes/${previousCode}`,null);
+            // Short-lived, one-use code. Avoid confusing characters.
+            const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let attempt=0; attempt<8; attempt++) {
+                const bytes = new Uint8Array(8); crypto.getRandomValues(bytes);
+                code = Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
+                if (!(await read(`inviteCodes/${code}`))) break;
+                code = '';
+            }
+            if (!code) return json({error:'Could not create a code. Please try again.'},503);
             const profile = await db(`users/${encodeURIComponent(u.uid)}`,env);
-            await write(`requests/${to}/${key}`, {from:u.uid, fromName:String(profile?.name || u.name).slice(0,60), createdAt:now, status:'pending'});
-            return json({ok:true,requestId:key});
+            const name = String(profile?.name || profile?.displayName || u.name).slice(0,60);
+            await write(`inviteCodes/${code}`, {uid:u.uid,name,createdAt:now,expiresAt:now+20*60*1000});
+            await write(`users/${u.uid}/currentInviteCode`,code);
+            return json({ok:true,code,expiresAt:now+20*60*1000});
         }
-        if (path.endsWith('/requests')) {
-            const requests = await read(`requests/${u.uid}`) || {};
-            return json({requests:Object.entries(requests).filter(([,r])=>r?.status==='pending').map(([id,r])=>({id,...r}))});
-        }
-        if (path.endsWith('/accept')) {
-            const requestId = String(body.requestId || '');
-            const req = await read(`requests/${u.uid}/${requestId}`);
-            if (!req || req.status !== 'pending') return json({error:'Chat request not found.'},404);
-            const from = String(req.from || '');
+
+        if (path.endsWith('/join-code')) {
+            const code = String(body.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+            if (code.length !== 8) return json({error:'Enter the 8-character chat code.'},400);
+            const invite = await read(`inviteCodes/${code}`);
+            if (!invite?.uid) return json({error:'This code is invalid or has expired.'},404);
+            if (invite.uid === u.uid) return json({error:'You cannot join your own code.'},400);
+            if (Number(invite.expiresAt||0) < now) {
+                await write(`inviteCodes/${code}`,null);
+                return json({error:'This code has expired. Ask the other person to generate a new one.'},410);
+            }
             const activeA = await read(`users/${u.uid}/activeChat`);
-            const activeB = await read(`users/${from}/activeChat`);
-            if (activeA || activeB) return json({error:'One of you is already in another chat. End that chat first.'},409);
-            const id = chatIdFor(u.uid,from);
-            const fromProfile = await db(`users/${encodeURIComponent(from)}`,env);
-            const toProfile = await db(`users/${encodeURIComponent(u.uid)}`,env);
+            const activeB = await read(`users/${invite.uid}/activeChat`);
+            if (activeA || activeB) return json({error:'You or this person is already connected to someone else. End that chat first.'},409);
+            if (await read(`blocks/${u.uid}/${invite.uid}`) || await read(`blocks/${invite.uid}/${u.uid}`)) return json({error:'This user is unavailable.'},403);
+
+            const id = chatIdFor(u.uid, invite.uid);
+            const myProfile = await db(`users/${encodeURIComponent(u.uid)}`,env);
+            const otherProfile = await db(`users/${encodeURIComponent(invite.uid)}`,env);
             const oldChat = await read(`chats/${id}`) || {};
-            await patch(`chats/${id}`, {members:{[u.uid]:{name:String(toProfile?.name||u.name).slice(0,60)},[from]:{name:String(fromProfile?.name||req.fromName||'MoveOn User').slice(0,60)}},createdAt:oldChat.createdAt||now,lastMessage:oldChat.lastMessage||'',lastAt:oldChat.lastAt||now,endedAt:null,blockedBy:null});
-            await write(`users/${u.uid}/activeChat`,id); await write(`users/${from}/activeChat`,id);
-            await write(`chatMembers/${u.uid}/${id}`,true); await write(`chatMembers/${from}/${id}`,true);
-            await patch(`requests/${u.uid}/${requestId}`,{status:'accepted',chatId:id});
-            return json({ok:true,chatId:id});
+            const members = {
+                [u.uid]: {name:String(myProfile?.name || myProfile?.displayName || u.name).slice(0,60)},
+                [invite.uid]: {name:String(otherProfile?.name || otherProfile?.displayName || invite.name || 'MoveOn User').slice(0,60)}
+            };
+            await patch(`chats/${id}`, {members,createdAt:oldChat.createdAt||now,lastMessage:oldChat.lastMessage||'',lastAt:oldChat.lastAt||now,endedAt:null,endedBy:null,blockedBy:null});
+            await write(`users/${u.uid}/activeChat`,id);
+            await write(`users/${invite.uid}/activeChat`,id);
+            await write(`chatMembers/${u.uid}/${id}`,true);
+            await write(`chatMembers/${invite.uid}/${id}`,true);
+            await write(`inviteCodes/${code}`,null);
+            await write(`users/${invite.uid}/currentInviteCode`,null);
+            return json({ok:true,chatId:id,name:members[invite.uid].name});
         }
-        if (path.endsWith('/decline')) {
-            await patch(`requests/${u.uid}/${String(body.requestId||'')}`,{status:'declined'});
-            return json({ok:true});
-        }
+
         if (path.endsWith('/list')) {
             const memberships = await read(`chatMembers/${u.uid}`) || {};
+            const activeId = await read(`users/${u.uid}/activeChat`);
             const chats=[];
             for (const id of Object.keys(memberships)) {
                 const c=await read(`chats/${id}`); if(!c) continue;
                 const other=Object.keys(c.members||{}).find(x=>x!==u.uid);
-                chats.push({id, name:c.members?.[other]?.name||'MoveOn User', lastMessage:c.lastMessage||'', lastAt:c.lastAt||c.createdAt||0, otherUid:other, active:(await read(`users/${u.uid}/activeChat`))===id});
+                chats.push({id,name:c.members?.[other]?.name||'MoveOn User',lastMessage:c.lastMessage||'',lastAt:c.lastAt||c.createdAt||0,otherUid:other,active:activeId===id});
             }
             chats.sort((a,b)=>b.lastAt-a.lastAt);
-            return json({chats});
+            return json({chats,activeChat:activeId||null});
         }
         if (path.endsWith('/messages')) {
             const id=String(body.chatId||''); const c=await read(`chats/${id}`);
@@ -1050,13 +1049,20 @@ async function chatApi(request, env) {
             return json({messages:Object.entries(msgs).map(([id,m])=>({id,...m})).sort((a,b)=>a.createdAt-b.createdAt).slice(-300)});
         }
         if (path.endsWith('/send')) {
-            const id=String(body.chatId||''); const message=String(body.message||'').trim().slice(0,2000);
+            const id=String(body.chatId||'');
+            const text=String(body.message||'').trim().slice(0,2000);
+            const imageUrl=String(body.imageUrl||'').slice(0,2500);
+            const imageName=String(body.imageName||'Image').slice(0,120);
+            const kind=body.kind==='image' && imageUrl ? 'image' : 'text';
             const c=await read(`chats/${id}`);
-            if(!message) return json({error:'Write a message first.'},400);
+            if(!text && kind!=='image') return json({error:'Write a message or attach an image first.'},400);
+            if(kind==='image' && !imageUrl.startsWith('https://firebasestorage.googleapis.com/')) return json({error:'Invalid image upload.'},400);
             if(!c?.members?.[u.uid] || await read(`users/${u.uid}/activeChat`)!==id) return json({error:'This is not your active chat.'},403);
             const msgId=`${now}_${Math.random().toString(36).slice(2,9)}`;
-            await write(`chats/${id}/messages/${msgId}`,{sender:u.uid,text:message,createdAt:now,delivered:true,seen:false});
-            await patch(`chats/${id}`,{lastMessage:message.slice(0,120),lastAt:now,lastSender:u.uid});
+            const messageData={sender:u.uid,text,kind,createdAt:now,delivered:true,seen:false};
+            if(kind==='image'){messageData.imageUrl=imageUrl;messageData.imageName=imageName;}
+            await write(`chats/${id}/messages/${msgId}`,messageData);
+            await patch(`chats/${id}`,{lastMessage:kind==='image'?'📷 Photo':text.slice(0,120),lastAt:now,lastSender:u.uid});
             return json({ok:true,messageId:msgId,createdAt:now});
         }
         if (path.endsWith('/seen')) {
