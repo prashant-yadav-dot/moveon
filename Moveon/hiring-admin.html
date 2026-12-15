@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>MoveOn Hiring Admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f5f6ff;color:#262642;font-family:Arial,sans-serif}.wrap{max-width:1000px;margin:auto}h1{font-size:24px}.muted{color:#777;font-size:13px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.count{background:#eeebff;color:#5d52c9;border-radius:15px;padding:14px 18px;font-weight:700}.tablewrap{overflow:auto;background:#fff;border-radius:16px;margin-top:18px;box-shadow:0 8px 24px #2222}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:12px;border-bottom:1px solid #eee;font-size:13px;vertical-align:top}th{background:#f7f6ff;color:#5d52c9}button{border:0;border-radius:10px;padding:11px 15px;background:#6c63ff;color:white;font-weight:700}.error{color:#b33;margin-top:15px}
+</style></head><body><main class="wrap"><a href="home.html">← Home</a><div class="top"><div><h1>MoveOn Hiring Applications</h1><p class="muted">Private owner dashboard</p></div><div class="count" id="count">Loading applications…</div></div><button id="refresh">Refresh</button><div class="error" id="error"></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Age</th><th>Education</th><th>Skills</th><th>Experience</th><th>Status</th></tr></thead><tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div></main>
+<script type="module">
+import {auth} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+const count=document.getElementById("count"),rows=document.getElementById("rows"),error=document.getElementById("error");
+function cell(value){const td=document.createElement("td");td.textContent=value||"—";return td;}
+async function load(){
+ error.textContent="";rows.innerHTML="<tr><td colspan='8'>Loading…</td></tr>";
+ try{
+  const user=auth.currentUser;if(!user)throw new Error("Please log in with the MoveOn owner account.");
+  const token=await user.getIdToken(true);
+  const r=await fetch("/api/hiring/applications",{headers:{Authorization:"Bearer "+token}});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Unable to load applications.");
+  count.textContent="Total applications: "+d.total;
+  rows.replaceChildren();
+  if(!d.applications.length){rows.innerHTML="<tr><td colspan='8'>No applications received yet.</td></tr>";return;}
+  d.applications.forEach(a=>{
+   const tr=document.createElement("tr");let date="";try{date=new Date(a.createdAt).toLocaleString("en-IN");}catch{}
+   [date,a.name,(a.email||"")+"\\n"+(a.mobile||""),a.age,a.education,a.skills,a.experience,a.status].forEach(v=>tr.appendChild(cell(v)));
+   rows.appendChild(tr);
+  });
+ }catch(e){error.textContent=e.message;count.textContent="Unable to load";rows.innerHTML="<tr><td colspan='8'>No data available.</td></tr>";}
+}
+onAuthStateChanged(auth,u=>{if(u)load();else{count.textContent="Login required";error.textContent="Log in using the owner account to view applications.";rows.innerHTML="<tr><td colspan='8'>Access restricted.</td></tr>";}});
+document.getElementById("refresh").addEventListener("click",load);
+</script></body></html>

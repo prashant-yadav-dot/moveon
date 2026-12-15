@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6c63ff"><title>MoveOn Hiring | Work From Home</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ff;color:#262642;font-family:Arial,sans-serif;padding:20px}
+.wrap{max-width:650px;margin:0 auto}.back{color:#6258d5;text-decoration:none;font-weight:700;display:inline-block;margin:8px 0 18px}
+.hero{padding:25px;border-radius:24px;background:linear-gradient(135deg,#6c63ff,#a18af4);color:#fff;box-shadow:0 12px 30px #6c63ff25}
+.hero h1{margin:10px 0;font-size:27px}.hero p{line-height:1.55;margin:0;font-size:14px}
+.panel{background:#fff;border-radius:22px;padding:22px;margin-top:18px;box-shadow:0 8px 25px #24245a0d}
+h2{font-size:19px;margin:0 0 14px}.info{background:#f3f1ff;border-radius:15px;padding:14px;margin:12px 0;font-size:14px;line-height:1.55}
+label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}input,textarea,select{width:100%;padding:13px;border:1px solid #e1e1ee;border-radius:12px;font:14px Arial;background:#fff;color:#292943}
+textarea{min-height:90px;resize:vertical}.required{color:#d45c7c}
+button{width:100%;border:0;border-radius:13px;background:linear-gradient(120deg,#6c63ff,#9581ed);color:#fff;font-weight:700;padding:15px;margin-top:18px;font-size:15px}
+.small{font-size:12px;color:#777;line-height:1.5}.status{margin-top:14px;font-size:14px;line-height:1.5}.hide{display:none}
+</style>
+</head>
+<body><div class="wrap">
+<a class="back" href="home.html">← Back to MoveOn</a>
+<header class="hero"><div>💼 MOVEON OPPORTUNITIES</div><h1>Work From Home with MoveOn</h1><p>Discover flexible work-from-home opportunities and share your details to be considered for suitable openings.</p></header>
+<section class="panel"><h2>Opportunity details</h2>
+<div class="info"><b>Work type:</b> Work from home<br><b>Salary:</b> Performance-based salary<br><b>How pay works:</b> Earnings depend on assigned work, performance and results. There is no fixed salary guarantee. Role-specific responsibilities and payment terms will be shared before any work begins.</div>
+<p class="small">Submitting this form is an expression of interest, not a job offer or guarantee of selection. MoveOn will contact shortlisted applicants using the details provided.</p>
+</section>
+<section class="panel"><h2>Apply now</h2>
+<form id="applyForm">
+<label>Full name <span class="required">*</span></label><input name="name" maxlength="80" required autocomplete="name" placeholder="Enter your full name">
+<label>Email address <span class="required">*</span></label><input name="email" type="email" maxlength="120" required autocomplete="email" placeholder="you@example.com">
+<label>Mobile number <span class="required">*</span></label><input name="mobile" type="tel" maxlength="18" required autocomplete="tel" placeholder="Your contact number">
+<label>Age <span class="required">*</span></label><input name="age" type="number" min="18" max="100" required placeholder="18 or above">
+<label>Education <span class="required">*</span></label><input name="education" maxlength="120" required placeholder="Your highest qualification">
+<label>Skills <span class="required">*</span></label><textarea name="skills" maxlength="600" required placeholder="E.g. communication, writing, social media, computer skills"></textarea>
+<label>Work experience (optional)</label><textarea name="experience" maxlength="500" placeholder="Mention any previous work or experience"></textarea>
+<p class="small">By submitting, you confirm that the information is accurate and allow MoveOn to contact you about this opportunity.</p>
+<button id="submitBtn" type="submit">Submit Application</button><div class="status" id="status" role="status"></div>
+</form></section></div>
+<script type="module">
+import {auth} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+const form=document.getElementById("applyForm"),status=document.getElementById("status"),btn=document.getElementById("submitBtn");
+let user=null;
+onAuthStateChanged(auth,u=>{user=u;if(!u){status.textContent="Please log in to MoveOn before submitting your application.";btn.disabled=true;btn.textContent="Login required";}});
+form.addEventListener("submit",async e=>{
+ e.preventDefault(); if(!user){status.textContent="Please log in first.";return;}
+ const age=Number(form.age.value);if(age<18){status.textContent="Applicants must be at least 18 years old.";return;}
+ btn.disabled=true;btn.textContent="Submitting…";status.textContent="";
+ try{
+  const token=await user.getIdToken();
+  const data=Object.fromEntries(new FormData(form).entries());
+  const response=await fetch("/api/hiring/apply",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(data)});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit application.");
+  form.reset();status.textContent="✅ "+(result.message||"Application submitted.");
+ }catch(err){status.textContent="❌ "+err.message;}
+ finally{btn.disabled=false;btn.textContent="Submit Application";}
+});
+</script></body></html>
