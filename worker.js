@@ -1112,6 +1112,48 @@ async function chatApi(request, env) {
     } catch(e) { return json({error:e?.message||'Chat service error.'},401); }
 }
 
+
+// MOVEON HIRING APPLICATION API
+async function hiringApi(request, env) {
+    try {
+        const u = await firebaseUser(bearer(request), env);
+        const url = new URL(request.url);
+        if (url.pathname === "/api/hiring/apply" && request.method === "POST") {
+            const b = await request.json();
+            const clean = (v, max=180) => String(v ?? "").trim().slice(0,max);
+            const name = clean(b.name,80);
+            const email = clean(b.email,120).toLowerCase();
+            const mobile = clean(b.mobile,20);
+            const age = clean(b.age,3);
+            const education = clean(b.education,120);
+            if (!/^\d{1,3}$/.test(age) || Number(age) < 18 || Number(age) > 100) {
+                return json({error:"Applicants must be between 18 and 100 years old."},400);
+            }
+            const skills = clean(b.skills,600);
+            const experience = clean(b.experience,500);
+            if (!name || !email || !mobile || !age || !education || !skills) {
+                return json({error:"Please complete all required fields."},400);
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({error:"Enter a valid email address."},400);
+            if (!/^[0-9+\-\s()]{8,18}$/.test(mobile)) return json({error:"Enter a valid mobile number."},400);
+            const id = `${Date.now()}_${Math.random().toString(36).slice(2,10)}`;
+            const application = {id, name, email, mobile, age, education, skills, experience, applicantUid:u.localId, applicantAccountEmail:u.email||"", createdAt:new Date().toISOString(), status:"New"};
+            await db(`hiringApplications/${id}`,env,{method:"PUT",body:JSON.stringify(application)});
+            return json({ok:true,message:"Application submitted successfully."});
+        }
+        if (url.pathname === "/api/hiring/applications" && request.method === "GET") {
+            if (!isOwner(u,env)) return json({error:"Owner access only."},403);
+            const records = await db("hiringApplications",env,{method:"GET"}) || {};
+            const applications = Object.values(records).filter(Boolean).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+            return json({ok:true,total:applications.length,applications:applications.slice(0,500)});
+        }
+        return json({error:"Unknown hiring action."},404);
+    } catch(e) {
+        return json({error:e?.message||"Hiring service error."},401);
+    }
+}
+
+
 // MAIN WORKER ROUTER
 export default {
     async scheduled(controller, env, ctx) {
@@ -1123,6 +1165,10 @@ export default {
 
         if (request.method === "OPTIONS") {
             return options();
+        }
+
+        if (p.startsWith("/api/hiring/")) {
+            return hiringApi(request, env);
         }
 
         if (p.startsWith("/api/chat/")) {
