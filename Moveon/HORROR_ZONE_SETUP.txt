@@ -1,0 +1,71 @@
+MOVEON HORROR ZONE — FIREBASE SECURITY SETUP
+=============================================
+
+Files added:
+- Moveon/horror-zone.html
+- Home card added to Moveon/home.html
+
+Feature:
+- Only app.moveon.recovery@gmail.com sees the upload studio.
+- Owner can upload video/reels (MP4, WebM, MOV; up to 100 MB) and images
+  (JPG, PNG, WEBP; up to 15 MB).
+- Authenticated MoveOn users can view and share posts.
+- Posts and media are stored in Firebase Realtime Database and Firebase Storage.
+
+IMPORTANT — APPLY FIREBASE RULES BEFORE DEPLOYING
+The email check in the page controls the interface only. Firebase security rules
+are what actually prevent other users from uploading or editing content.
+Do not replace your existing rules wholesale. Merge the following paths into
+your existing Firebase Realtime Database Rules:
+
+Realtime Database rules fragment:
+{
+  "rules": {
+    "horrorZone": {
+      "posts": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email === 'app.moveon.recovery@gmail.com'"
+      }
+    }
+  }
+}
+
+Merge this into the existing root "rules" object; preserve all existing rules
+for users, chat, premium, etc. If the current rules already contain a root
+"rules" object, add only the "horrorZone" child inside it.
+
+Firebase Storage rules fragment:
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /horror-zone/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.token.email == 'app.moveon.recovery@gmail.com'
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches(
+          '^(video/(mp4|webm|quicktime)|image/(jpeg|png|webp))$'
+        );
+    }
+  }
+}
+
+If you already have Storage rules, merge only the match /horror-zone/{fileName}
+block inside your existing match /b/{bucket}/o block. Keep all other rules.
+
+Deployment:
+1. Extract the ZIP and deploy the existing project in the same way as before
+   (Cloudflare Worker + assets). No Worker code change is required.
+2. In Firebase Console > Realtime Database > Rules, merge and publish the
+   Realtime Database fragment.
+3. In Firebase Console > Storage > Rules, merge and publish the Storage fragment.
+4. Sign in to MoveOn with app.moveon.recovery@gmail.com and open Horror Zone.
+5. Test as a normal account: the feed should be visible, but the upload studio
+   should not appear.
+
+Notes:
+- Users must be signed in to view the feed.
+- The owner email must match exactly. If the owner account uses a different
+  Firebase Auth email, update OWNER_EMAIL in horror-zone.html and both rule
+  fragments consistently.
+- The feature does not alter or delete existing MoveOn data.
