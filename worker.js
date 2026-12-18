@@ -1154,6 +1154,105 @@ async function hiringApi(request, env) {
 }
 
 
+
+
+// MOVEON HORROR ZONE — media stored in Cloudflare R2, post metadata in Firebase RTDB.
+// Public feed/media reads; only the verified owner can upload or delete.
+async function horrorZoneApi(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const maxBytes = 100 * 1024 * 1024;
+    const allowedTypes = new Set([
+        "video/mp4", "video/webm", "video/quicktime",
+        "image/jpeg", "image/png", "image/webp"
+    ]);
+    const cleanText = (v, max=180) => String(v ?? "").trim().slice(0,max);
+
+    try {
+        if (!env.HORROR_BUCKET) return json({error:"R2 bucket binding HORROR_BUCKET is missing."},500);
+
+        // Public read endpoint: the app's feed can be viewed by all visitors.
+        if (path === "/api/horror/posts" && request.method === "GET") {
+            const records = await db("horrorZone/posts", env, {method:"GET"}) || {};
+            const posts = Object.entries(records)
+                .filter(([id,p]) => p && p.status !== "deleted")
+                .map(([id,p]) => ({id, ...p}))
+                .sort((a,b) => Number(b.createdAt||0)-Number(a.createdAt||0))
+                .slice(0,200);
+            return json({ok:true,posts});
+        }
+
+        // Public media proxy; bucket itself remains private and is not exposed directly.
+        if (path.startsWith("/api/horror/media/") && request.method === "GET") {
+            const key = decodeURIComponent(path.slice("/api/horror/media/".length));
+            if (!key || key.includes("..") || key.includes("/") || key.includes("\\")) return json({error:"Invalid media key."},400);
+            const object = await env.HORROR_BUCKET.get(key);
+            if (!object) return new Response("Not found", {status:404, headers:cors()});
+            const headers = new Headers(cors());
+            headers.set("Content-Type", object.httpMetadata?.contentType || "application/octet-stream");
+            headers.set("Cache-Control", "public, max-age=86400");
+            headers.set("Content-Length", String(object.size));
+            headers.set("X-Content-Type-Options", "nosniff");
+            return new Response(object.body, {status:200,headers});
+        }
+
+        const user = await firebaseUser(bearer(request), env);
+        if (!isOwner(user, env)) return json({error:"Only the verified MoveOn owner can manage Horror Zone uploads."},403);
+
+        if (path === "/api/horror/upload" && request.method === "POST") {
+            const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+            const length = Number(request.headers.get("Content-Length") || 0);
+            const decodeHeader = (value) => { try { return decodeURIComponent(String(value || "")); } catch { return String(value || ""); } };
+            const caption = cleanText(decodeHeader(request.headers.get("X-Horror-Caption")),500);
+            const fileName = cleanText(decodeHeader(request.headers.get("X-File-Name") || "horror-media"),120);
+            if (!allowedTypes.has(type)) return json({error:"Only MP4, WebM, MOV videos and JPG, PNG, WebP images are allowed."},415);
+            if (length > maxBytes) return json({error:"Maximum upload size is 100 MB."},413);
+            if (!request.body) return json({error:"Select a file first."},400);
+            const id = crypto.randomUUID();
+            const ext = ({"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov","image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[type];
+            const key = `${id}.${ext}`;
+            const object = await env.HORROR_BUCKET.put(key, request.body, {
+                httpMetadata: {contentType:type, cacheControl:"public, max-age=86400"},
+                customMetadata: {uploadedBy:user.localId, originalName:fileName}
+            });
+            const post = {
+                mediaKey:key,
+                mediaType:type.startsWith("video/") ? "video" : "image",
+                contentType:type,
+                caption,
+                ownerUid:user.localId,
+                ownerName:cleanText(user.displayName || "MoveOn",60),
+                createdAt:Date.now(),
+                size:Number(object?.size || length || 0),
+                status:"published"
+            };
+            try {
+                await db(`horrorZone/posts/${id}`, env, {method:"PUT",body:JSON.stringify(post)});
+            } catch (e) {
+                await env.HORROR_BUCKET.delete(key).catch(()=>{});
+                throw e;
+            }
+            return json({ok:true,post:{id,...post,mediaUrl:`/api/horror/media/${encodeURIComponent(key)}`}});
+        }
+
+        if (path.startsWith("/api/horror/delete/") && request.method === "DELETE") {
+            const id = path.slice("/api/horror/delete/".length).replace(/[^a-zA-Z0-9_-]/g,"");
+            if (!id) return json({error:"Invalid post ID."},400);
+            const post = await db(`horrorZone/posts/${id}`,env,{method:"GET"});
+            if (!post) return json({error:"Post not found."},404);
+            if (post.mediaKey) await env.HORROR_BUCKET.delete(post.mediaKey);
+            await db(`horrorZone/posts/${id}`,env,{method:"DELETE"});
+            return json({ok:true});
+        }
+
+        return json({error:"Unknown Horror Zone action."},404);
+    } catch (e) {
+        console.error("Horror Zone API", e);
+        return json({error:e?.message || "Horror Zone service error."},500);
+    }
+}
+
+
 // MAIN WORKER ROUTER
 export default {
     async scheduled(controller, env, ctx) {
@@ -1165,6 +1264,10 @@ export default {
 
         if (request.method === "OPTIONS") {
             return options();
+        }
+
+        if (p.startsWith("/api/horror/")) {
+            return horrorZoneApi(request, env);
         }
 
         if (p.startsWith("/api/hiring/")) {
