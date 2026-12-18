@@ -1,133 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#171321">
-<meta name="robots" content="noindex,nofollow">
-<title>Horror Zone | MoveOn</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#100d16"><title>Horror Zone | MoveOn</title>
 <style>
-:root{color-scheme:dark;--bg:#100d17;--panel:#1c1726;--muted:#b8adbf;--pink:#d78aff;--red:#ff5577}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#432044 0,#171321 45%,#100d17 100%);color:#fff;font-family:Arial,Helvetica,sans-serif;min-height:100vh;padding-bottom:35px}
-.top{padding:22px 17px 26px;background:linear-gradient(135deg,#21172b,#4b1d3b 65%,#241629);border-radius:0 0 28px 28px;border-bottom:1px solid #62416b}
-.toprow{max-width:850px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.back{color:#f4dfff;text-decoration:none;font-size:14px;background:#ffffff14;border:1px solid #ffffff20;border-radius:12px;padding:10px 13px}
-.hero{max-width:850px;margin:26px auto 0;text-align:center;padding:0 10px}.ghost{font-size:54px;filter:drop-shadow(0 0 20px #c45bff)}h1{font-size:30px;margin:8px 0;color:#fff;letter-spacing:.5px}.hero p{color:#e0cfe5;font-size:13px;line-height:1.6;margin:0}
-.wrap{max-width:850px;margin:20px auto;padding:0 14px}.admin{display:none;background:linear-gradient(145deg,#251d31,#1c1726);border:1px solid #62416b;border-radius:20px;padding:17px;margin-bottom:22px;box-shadow:0 12px 30px #0004}.admin h2{margin:0 0 5px;font-size:18px}.hint{color:var(--muted);font-size:12px;line-height:1.5;margin:5px 0 14px}
-input,textarea,select{width:100%;background:#100d17;color:#fff;border:1px solid #55445e;border-radius:12px;padding:12px;font:inherit;margin:6px 0 10px;outline:none}textarea{min-height:70px;resize:vertical}.filelabel{display:block;color:#e9d8f1;font-size:12px;margin:4px 0}
-.btn{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(110deg,#a855d8,#e14f83);color:#fff;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5;cursor:wait}.status{font-size:12px;color:#e5c7f0;margin-top:9px;min-height:16px}.progress{height:5px;background:#3b3044;border-radius:8px;overflow:hidden;margin-top:8px;display:none}.progress i{display:block;height:100%;width:0;background:#d78aff}
-.feedhead{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 12px}.feedhead h2{font-size:18px;margin:0}.feedhead span{font-size:11px;color:#b8adbf}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.post{min-width:0;background:linear-gradient(145deg,#211b2b,#191522);border:1px solid #3b2e45;border-radius:17px;overflow:hidden;box-shadow:0 8px 24px #0003}.media{width:100%;aspect-ratio:9/13;object-fit:cover;background:#09070d;display:block}.post video{width:100%;aspect-ratio:9/13;object-fit:contain;background:#09070d;display:block}.postbody{padding:12px}.post h3{font-size:14px;margin:0 0 6px;overflow-wrap:anywhere}.caption{font-size:12px;color:#c9bdcf;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.meta{font-size:10px;color:#91859b;margin:8px 0}.actions{display:flex;gap:8px}.share{flex:1;background:#33243d;color:#f2dafa;border:1px solid #60456d;border-radius:10px;padding:9px;font-weight:700;cursor:pointer}.empty{grid-column:1/-1;text-align:center;padding:38px 18px;border:1px dashed #594563;border-radius:18px;color:#c4b5cc;background:#ffffff06}.empty b{display:block;font-size:30px;margin-bottom:8px}.notice{font-size:11px;color:#9e91a7;line-height:1.5;margin-top:18px}
-@media(max-width:430px){.grid{gap:10px}.postbody{padding:10px}.top{padding-top:17px}h1{font-size:27px}}
-</style>
-</head>
+:root{color-scheme:dark;--bg:#100d16;--panel:#1b1520;--red:#e33b5e;--muted:#b7aab4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#401526 0,transparent 34%),var(--bg);color:#f8f2f5;font-family:Inter,system-ui,Arial,sans-serif;padding-bottom:35px}
+header{padding:18px 16px 22px;max-width:900px;margin:auto} .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+a,.back{color:#ffc0ce;text-decoration:none;font-weight:700}.brand{font-size:12px;letter-spacing:2px;color:#ff91a8;font-weight:800}h1{font-size:clamp(30px,7vw,48px);margin:16px 0 6px;letter-spacing:-1.5px}.sub{color:var(--muted);font-size:14px;line-height:1.6;margin:0}.wrap{max-width:900px;margin:auto;padding:0 14px}
+.owner-panel{background:linear-gradient(145deg,#241923,#19141d);border:1px solid #593043;border-radius:20px;padding:16px;margin:8px 0 22px;box-shadow:0 14px 36px #0005}.owner-panel h2{font-size:17px;margin:0 0 12px}.field{width:100%;background:#100d16;border:1px solid #4b3542;border-radius:12px;color:#fff;padding:12px;margin:7px 0;font:inherit}.file{padding:10px}.btn{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(120deg,#a51e42,#e33b5e);color:#fff;font-weight:800;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}.hint,.status{font-size:12px;color:var(--muted);line-height:1.5}.status{min-height:18px;margin-top:8px}.feed-head{display:flex;justify-content:space-between;align-items:center;margin:8px 2px 14px}.feed-head h2{font-size:19px;margin:0}.count{font-size:11px;color:#ff9caf}.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}.post{overflow:hidden;background:#1b1520;border:1px solid #3a2935;border-radius:18px;box-shadow:0 10px 25px #0004}.media{width:100%;max-height:520px;aspect-ratio:9/14;object-fit:cover;background:#08070a;display:block}.post img.media{object-fit:contain}.post-body{padding:13px}.caption{font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}.meta{font-size:10px;color:#ad9da7;display:flex;justify-content:space-between;gap:8px}.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1;background:#30212b;border:1px solid #4a303d;border-radius:10px;padding:9px;color:#ffe5ec;font-weight:700}.empty{border:1px dashed #553345;border-radius:18px;padding:30px 16px;text-align:center;color:#c7b8c1;grid-column:1/-1}.empty strong{display:block;font-size:20px;color:#fff;margin-bottom:7px}.hidden{display:none!important}
+@media(min-width:700px){header{padding-top:26px}.owner-panel{padding:20px}}
+</style></head>
 <body>
-<header class="top">
- <div class="toprow"><a class="back" href="home.html">← MoveOn Home</a><span style="font-size:12px;color:#e7c8f2">MOVEON • AFTER DARK</span></div>
- <div class="hero"><div class="ghost">👻</div><h1>HORROR ZONE</h1><p>Enter if you dare. Discover scary reels, creepy moments and chilling images shared with the MoveOn community.</p></div>
-</header>
+<header><div class="top"><a class="back" href="home.html">← MoveOn</a><span class="brand">MOVEON • AFTER DARK</span></div><h1>👻 Horror Zone</h1><p class="sub">Lights off. Volume up. A place for scary reels, creepy moments and horror images.</p></header>
 <main class="wrap">
- <section class="admin" id="adminPanel">
-  <h2>🕯️ Creator Upload Studio</h2>
-  <p class="hint">Owner access only. Upload a horror video/reel or image for every MoveOn user to watch and share.</p>
-  <label class="filelabel" for="mediaType">Content type</label>
-  <select id="mediaType"><option value="video">Video / Reel</option><option value="image">Image</option></select>
-  <label class="filelabel" for="mediaFile">Choose video or image</label>
-  <input id="mediaFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp">
-  <input id="mediaTitle" maxlength="80" placeholder="Title (e.g. The Haunted House)">
-  <textarea id="mediaCaption" maxlength="300" placeholder="Add a short caption (optional)"></textarea>
-  <button class="btn" id="uploadBtn" type="button">⬆ Upload to Horror Zone</button>
-  <div class="progress" id="progress"><i id="progressFill"></i></div>
-  <div class="status" id="uploadStatus" role="status"></div>
- </section>
- <div class="feedhead"><h2>🔥 Latest scares</h2><span id="postCount">Loading…</span></div>
- <section class="grid" id="feed"><div class="empty"><b>🌫️</b>Loading the creepy collection…</div></section>
- <p class="notice">Please share only content you own or have permission to post. Viewer discretion is advised.</p>
+<section id="ownerPanel" class="owner-panel hidden"><h2>🎬 Upload to Horror Zone</h2><input id="mediaFile" class="field file" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><textarea id="caption" class="field" rows="3" maxlength="500" placeholder="Add a caption (optional)..."></textarea><button id="uploadBtn" class="btn" type="button">Upload media</button><div class="hint">Owner-only upload • Video/image up to 100 MB • MP4, WebM, MOV, JPG, PNG, WebP</div><div id="uploadStatus" class="status" role="status"></div></section>
+<div class="feed-head"><h2>Latest scares</h2><span id="postCount" class="count">Loading…</span></div><section id="feed" class="feed" aria-live="polite"><div class="empty">Loading Horror Zone…</div></section>
 </main>
 <script type="module">
-import {auth,database,storage} from "./firebase-config.js";
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import {ref as dbRef,get,push,set} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js";
-import {ref as storageRef,uploadBytesResumable,getDownloadURL} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
-
-const OWNER_EMAIL="app.moveon.recovery@gmail.com";
-const feed=document.getElementById("feed");
-const panel=document.getElementById("adminPanel");
-const status=document.getElementById("uploadStatus");
-const uploadBtn=document.getElementById("uploadBtn");
+import {auth} from './firebase-config.js';
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
+const OWNER='app.moveon.recovery@gmail.com';
+const $=id=>document.getElementById(id);
 let currentUser=null;
-
-function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function niceDate(value){try{return new Date(value).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});}catch{return "";}}
-function renderPosts(posts){
- feed.innerHTML="";
- const entries=Object.entries(posts||{}).sort((a,b)=>Number(b[1]?.createdAt||0)-Number(a[1]?.createdAt||0));
- document.getElementById("postCount").textContent=entries.length+" posts";
- if(!entries.length){feed.innerHTML='<div class="empty"><b>👁️</b>No scares yet. The first upload is waiting…</div>';return;}
- for(const [id,p] of entries){
-  const card=document.createElement("article");card.className="post";
-  const media=p.type==="image"
-   ? `<img class="media" src="${safeText(p.url)}" alt="${safeText(p.title||"Horror image")}" loading="lazy">`
-   : `<video controls playsinline preload="metadata" class="media" src="${safeText(p.url)}"></video>`;
-  card.innerHTML=`${media}<div class="postbody"><h3>${safeText(p.title||"Untitled scare")}</h3><div class="caption">${safeText(p.caption||"")}</div><div class="meta">${niceDate(p.createdAt)}</div><div class="actions"><button class="share" type="button">↗ Share</button></div></div>`;
-  card.querySelector(".share").addEventListener("click",()=>sharePost(p,id));
-  feed.appendChild(card);
- }
-}
-async function loadFeed(){
- try{const snap=await get(dbRef(database,"horrorZone/posts"));renderPosts(snap.exists()?snap.val():{});}
- catch(e){console.error(e);feed.innerHTML='<div class="empty"><b>⚠️</b>Could not load Horror Zone. Check Firebase Realtime Database read rules and connection.</div>';document.getElementById("postCount").textContent="Unavailable";}
-}
-async function sharePost(post,id){
- const shareUrl=location.origin+location.pathname+"?post="+encodeURIComponent(id);
- const shareData={title:post.title||"Horror Zone | MoveOn",text:post.caption||"Watch this in MoveOn Horror Zone",url:shareUrl};
- try{if(navigator.share)await navigator.share(shareData);else{await navigator.clipboard.writeText(shareData.text+" "+shareData.url);alert("Share link copied!");}}
- catch(e){if(e?.name!=="AbortError")alert("Unable to share this post on this device.");}
-}
-function setStatus(msg){status.textContent=msg;}
-function uploadFile(file,path){
- return new Promise((resolve,reject)=>{
-  const task=uploadBytesResumable(storageRef(storage,path),file,{contentType:file.type});
-  task.on("state_changed",snap=>{
-   const pct=Math.round(snap.bytesTransferred/snap.totalBytes*100);
-   document.getElementById("progress").style.display="block";
-   document.getElementById("progressFill").style.width=pct+"%";
-   setStatus("Uploading… "+pct+"%");
-  },reject,async()=>{try{resolve(await getDownloadURL(task.snapshot.ref));}catch(e){reject(e);}});
- });
-}
-uploadBtn.addEventListener("click",async()=>{
- if(!currentUser||currentUser.email?.toLowerCase()!==OWNER_EMAIL){setStatus("Owner account required.");return;}
- const file=document.getElementById("mediaFile").files[0];
- const type=document.getElementById("mediaType").value;
- const title=document.getElementById("mediaTitle").value.trim();
- const caption=document.getElementById("mediaCaption").value.trim();
- if(!file){setStatus("Please choose a file first.");return;}
- const isVideo=file.type.startsWith("video/"),isImage=file.type.startsWith("image/");
- if((type==="video"&&!isVideo)||(type==="image"&&!isImage)){setStatus("Selected file does not match the content type.");return;}
- const maxBytes=type==="video"?100*1024*1024:15*1024*1024;
- if(file.size>maxBytes){setStatus(type==="video"?"Video limit is 100 MB.":"Image limit is 15 MB.");return;}
- if(!["video/mp4","video/webm","video/quicktime","image/jpeg","image/png","image/webp"].includes(file.type)){setStatus("Use MP4, WebM, MOV, JPG, PNG or WEBP.");return;}
- uploadBtn.disabled=true;setStatus("Preparing upload…");
- try{
-  const postRef=push(dbRef(database,"horrorZone/posts"));
-  const ext=(file.name.split(".").pop()||"bin").replace(/[^a-zA-Z0-9]/g,"").toLowerCase();
-  const path=`horror-zone/${postRef.key}.${ext}`;
-  const url=await uploadFile(file,path);
-  await set(postRef,{title:title||file.name.replace(/\.[^.]+$/,""),caption,type,url,storagePath:path,createdAt:Date.now(),createdBy:currentUser.uid});
-  setStatus("Uploaded successfully. It is now visible to MoveOn users!");
-  document.getElementById("mediaFile").value="";
-  document.getElementById("mediaTitle").value="";
-  document.getElementById("mediaCaption").value="";
-  document.getElementById("progressFill").style.width="0%";
-  await loadFeed();
- }catch(e){console.error(e);setStatus("Upload failed: "+(e?.message||"Please check Firebase rules and Storage setup."));}
- finally{uploadBtn.disabled=false;}
-});
-onAuthStateChanged(auth,user=>{
- currentUser=user;
- panel.style.display=user?.email?.toLowerCase()===OWNER_EMAIL?"block":"none";
- loadFeed();
-});
-</script>
-</body>
-</html>
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function api(path,opts={}){const headers=new Headers(opts.headers||{});if(currentUser)headers.set('Authorization','Bearer '+await currentUser.getIdToken());const r=await fetch(path,{...opts,headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Request failed');return d;}
+function render(posts){$('postCount').textContent=posts.length+' POSTS';const feed=$('feed');if(!posts.length){feed.innerHTML='<div class="empty"><strong>No scares yet 👀</strong>The Horror Zone is waiting for its first upload.</div>';return;}
+feed.innerHTML=posts.map(p=>{const url='/api/horror/media/'+encodeURIComponent(p.mediaKey);const media=p.mediaType==='video'?`<video class="media" src="${url}" controls playsinline preload="metadata"></video>`:`<img class="media" src="${url}" alt="Horror upload" loading="lazy">`;const date=new Date(Number(p.createdAt||Date.now())).toLocaleDateString();const del=currentUser&&currentUser.email?.toLowerCase()===OWNER?`<button data-delete="${esc(p.id)}">Delete</button>`:'';return `<article class="post" id="post-${esc(p.id)}" data-post="${esc(p.id)}">${media}<div class="post-body"><p class="caption">${esc(p.caption||'')}</p><div class="meta"><span>👻 ${esc(p.ownerName||'MoveOn')}</span><span>${date}</span></div><div class="actions"><button data-share="${esc(p.id)}">↗ Share</button>${del}</div></div></article>`;}).join('');
+feed.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',async()=>{const p=posts.find(x=>x.id===b.dataset.share);const link=location.origin+'/horror-zone.html#post-'+p.id;try{if(navigator.share)await navigator.share({title:'MoveOn Horror Zone',text:p?.caption||'Watch this horror post on MoveOn',url:link});else{await navigator.clipboard.writeText(link);alert('Horror Zone link copied!');}}catch(e){if(e.name!=='AbortError')alert('Could not share this post.');}}));
+feed.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Delete this Horror Zone post?'))return;try{await api('/api/horror/delete/'+encodeURIComponent(b.dataset.delete),{method:'DELETE'});await loadPosts();}catch(e){alert(e.message);}}));}
+async function loadPosts(){try{const d=await api('/api/horror/posts');render(d.posts||[]);}catch(e){$('feed').innerHTML='<div class="empty">Could not load posts. Please refresh.</div>';$('postCount').textContent='Unavailable';}}
+onAuthStateChanged(auth,async user=>{currentUser=user||null;if(user&&user.email?.toLowerCase()===OWNER&&user.emailVerified){$('ownerPanel').classList.remove('hidden');}else{$('ownerPanel').classList.add('hidden');}await loadPosts();});
+$('uploadBtn').addEventListener('click',async()=>{const file=$('mediaFile').files?.[0];const status=$('uploadStatus');if(!currentUser){status.textContent='Please sign in as the MoveOn owner.';return;}if(!file){status.textContent='Choose a video or image first.';return;}if(file.size>100*1024*1024){status.textContent='File must be 100 MB or smaller.';return;}const ok=['video/mp4','video/webm','video/quicktime','image/jpeg','image/png','image/webp'];if(!ok.includes(file.type)){status.textContent='Unsupported format. Use MP4, WebM, MOV, JPG, PNG or WebP.';return;}
+const btn=$('uploadBtn');btn.disabled=true;status.textContent='Uploading to Cloudflare R2…';try{await api('/api/horror/upload',{method:'POST',headers:{'Content-Type':file.type,'X-File-Name':encodeURIComponent(file.name),'X-Horror-Caption':encodeURIComponent($('caption').value)},body:file});$('mediaFile').value='';$('caption').value='';status.textContent='Upload complete! Your post is live.';await loadPosts();}catch(e){status.textContent=e.message;}finally{btn.disabled=false;}});
+</script></body></html>

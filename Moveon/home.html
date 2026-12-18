@@ -837,6 +837,14 @@
 .hiring-card .hiring-tag{display:inline-block;border-radius:30px;padding:6px 10px;background:#fff;color:#6358c9;font-size:11px;font-weight:700;margin-bottom:10px}
 .hiring-card button{background:linear-gradient(120deg,#6c63ff,#9c78ed);color:white;padding:12px 17px;border-radius:13px;font-weight:700}
 
+
+.horror-home-card{position:relative;overflow:hidden;margin:16px 0 22px;padding:20px;border-radius:22px;background:radial-gradient(circle at 90% 0%,rgba(139,20,42,.42),transparent 36%),linear-gradient(135deg,#100d16,#24111b 58%,#391321);border:1px solid rgba(230,70,100,.32);box-shadow:0 12px 30px rgba(30,8,18,.18);cursor:pointer;color:#fff}
+.horror-home-card h3{font-size:22px;margin:8px 0;color:#fff}
+.horror-home-card p{font-size:13px;line-height:1.55;color:#d7cbd1;margin:0 0 14px;max-width:85%}
+.horror-home-icon{position:absolute;right:18px;top:17px;font-size:48px;filter:drop-shadow(0 4px 12px rgba(255,30,70,.35))}
+.horror-home-tag{display:inline-block;background:rgba(215,38,73,.18);border:1px solid rgba(255,100,130,.28);border-radius:30px;padding:6px 10px;font-size:10px;letter-spacing:1px;color:#ff9caf;font-weight:800}
+.horror-home-cta{display:inline-block;padding:10px 14px;border-radius:12px;background:linear-gradient(120deg,#a51e42,#e33b5e);color:#fff;font-size:12px;font-weight:800}
+
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8470456951735706"
      crossorigin="anonymous"></script>
@@ -884,7 +892,14 @@
         <button type="button" onclick="window.location.href='hiring.html'">View Opportunities →</button>
     </section>
 
-
+    <!-- HORROR ZONE: owner uploads, public viewing -->
+    <section class="horror-home-card" aria-label="MoveOn Horror Zone" onclick="window.location.href='horror-zone.html'" role="link" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){window.location.href='horror-zone.html'}">
+        <div class="horror-home-icon">👻</div>
+        <span class="horror-home-tag">NEW • HORROR REELS</span>
+        <h3>Horror Zone</h3>
+        <p>Enter the dark side. Watch scary reels and images shared by MoveOn.</p>
+        <span class="horror-home-cta">Explore Horror Zone →</span>
+    </section>
 
     <!-- MOOD -->
 
@@ -1176,21 +1191,6 @@
     </button>
   </div>
 </section>
-
-
-    <!-- HORROR ZONE: new standalone section -->
-    <section class="section-title" aria-label="Horror Zone">
-        <h2>Enter the Horror Zone 👻</h2>
-        <span>Watch • Share • Get scared</span>
-    </section>
-    <a href="horror-zone.html" class="horror-home-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;text-decoration:none;color:#fff;background:linear-gradient(115deg,#171321,#34203e 58%,#5b1d37);border:1px solid rgba(190,130,210,.35);border-radius:20px;padding:18px;box-shadow:0 9px 26px rgba(35,15,48,.18);overflow:hidden">
-      <span style="display:flex;align-items:center;gap:13px">
-        <span style="font-size:38px">👻</span>
-        <span><strong style="display:block;font-size:17px;margin-bottom:5px">Horror Zone</strong><small style="color:#e5d8eb;line-height:1.5">Scary reels, creepy clips &amp; images. Dare to watch?</small></span>
-      </span>
-      <strong style="color:#f3c5ff;white-space:nowrap">Explore →</strong>
-    </a>
-
     <!-- FEATURES -->
 
     <div class="section-title">
